@@ -1,6 +1,6 @@
 {
   "name": "use-plugin",
-  "version": "13.2.0",
+  "version": "14.0.0",
   "description": "Generic plugin loader functionality for Node.js frameworks.",
   "main": "use.js",
   "scripts": {
@@ -11,7 +11,7 @@
     "prettier": "prettier --write --no-semi --single-quote *.js  test/*.js",
     "clean": "rm -rf node_modules yarn.lock package-lock.json",
     "reset": "npm run clean && npm i && npm test",
-    "repo-tag": "REPO_VERSION=`node -e \"console.log(require('./package').version)\"` && echo TAG: v$REPO_VERSION && git commit -a -m v$REPO_VERSION && git push && git tag v$REPO_VERSION && git push --tags;",
+    "repo-tag": "REPO_VERSION=`node -e \"console.log(require('./package').version)\"` && echo TAG: v$REPO_VERSION && git commit -a --allow-empty -m v$REPO_VERSION && git push && git tag v$REPO_VERSION && git push --tags;",
     "repo-publish": "npm run clean && npm i && npm run repo-publish-quick",
     "repo-publish-quick": "npm run prettier && npm test && npm run repo-tag && npm publish --registry https://registry.npmjs.org "
   },
@@ -27,9 +27,9 @@
   "license": "MIT",
   "dependencies": {
     "eraro": "^3.0.1",
+    "lodash.defaultsdeep": "^4.6.1",
     "nid": "^2.0.1",
-    "gubu": "^8.2.1",
-    "lodash.defaultsdeep": "^4.6.1"
+    "shape": "^11.4.1"
   },
   "devDependencies": {
     "@hapi/code": "^9.0.3",
@@ -39,10 +39,11 @@
   },
   "files": [
     "README.md",
-    "LICENSE.txt",
+    "LICENSE",
+    "CHANGES.md",
     "use.js"
   ],
   "engines": {
-    "node": ">=16"
+    "node": ">=20"
   }
 }

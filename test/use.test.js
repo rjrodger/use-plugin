@@ -1,4 +1,4 @@
-/* Copyright (c) 2014-2022 Richard Rodger, MIT License */
+/* Copyright (c) 2014-2026 Richard Rodger, MIT License */
 'use strict'
 
 const Util = require('util')
@@ -14,7 +14,7 @@ const describe = lab.describe
 const it = make_it(lab)
 const expect = Code.expect
 
-const { Gubu } = require('gubu')
+const { Shape } = require('shape')
 
 describe('use', function () {
   // NOTE: does not work if run using `lab -P test -g plugin-desc`
@@ -309,38 +309,55 @@ describe('use', function () {
     fin()
   })
 
-  /* FIX: use Gubu to replace Optioner
-  it('option-fail', function (fin) {
-    try {
-      Origin.use(
-        {
-          name: 'p2',
-          init: function () {},
-          defaults: Gubu({
-            a: String
-          }),
-        },
-        { a: 1 }
-      )
-      Code.fail()
-    } catch (e) {
-      expect(e.code).equals('invalid_option')
-      expect(e.message).equals(
-        'use-plugin: Plugin p2: option value is not valid: "a" must be a string in options { a: 1 }'
-      )
-      fin()
-    }
-  })
-  */
-
-  it('gubu-defaults', function (fin) {
-    var g0 = Origin.use({
+  it('shape-defaults', function (fin) {
+    var s0 = Origin.use({
       init: () => {},
-      defaults: Gubu({ a: 1 }),
+      defaults: Shape({ a: 1 }),
     })
 
-    expect(g0.defaults.gubu.gubu$).exist()
-    expect(g0.defaults()).equal({ a: 1 })
+    expect(Shape.isShape(s0.defaults)).equal(true)
+    expect(s0.defaults()).equal({ a: 1 })
+
+    // Defaults on the init function are used first.
+    var init = function s1() {}
+    init.defaults = Shape({ b: 2 })
+    var s1 = Origin.use({ init, defaults: Shape({ a: 1 }) })
+
+    expect(s1.defaults).shallow.equal(init.defaults)
+
+    fin()
+  })
+
+  // Seneca 4 rejects gubu shapes with an error that names the plugin, so a
+  // shape of another library is passed on as it is.
+  it('foreign-shape-defaults', function (fin) {
+    var foreign = Object.assign(() => ({ a: 1 }), { gubu: { gubu$: true } })
+    var g0 = Origin.use({ name: 'g0', init: () => {}, defaults: foreign })
+
+    expect(g0.defaults).shallow.equal(foreign)
+
+    fin()
+  })
+
+  it('same-objects', function (fin) {
+    var shared = { x: { y: 1 }, d: new Date(0), list: [{ z: 1 }] }
+    shared.self = shared
+    var usen = Origin.makeuse({ merge_defaults: false })
+    var meta = { m: 1 }
+
+    var p0 = usen(function p0() {}, { shared })
+    expect(p0.options.shared).shallow.equal(shared)
+    expect(shared.x).equal({ y: 1 })
+
+    var p1 = usen.build_plugin_desc(
+      { name: 'p1', init: () => {}, meta },
+      shared,
+    )
+    expect(p1.meta).shallow.equal(meta)
+    expect(p1.options.x).shallow.equal(shared.x)
+    expect(p1.options.d).shallow.equal(shared.d)
+    expect(p1.options.list).shallow.equal(shared.list)
+    expect(p1.options.self).shallow.equal(shared)
 
     fin()
   })

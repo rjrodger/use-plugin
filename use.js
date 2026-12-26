@@ -1,4 +1,4 @@
-/* Copyright © 2014-2024 Richard Rodger and other contributors, MIT License. */
+/* Copyright © 2014-2026 Richard Rodger and other contributors, MIT License. */
 'use strict'
 
 const Path = require('path')
@@ -8,11 +8,9 @@ const Module = require('module')
 
 // #### External modules
 const Nid = require('nid')
-const Gubu = require('gubu')
+const { MakeArgu, Skip, One, Empty } = require('shape')
 const Eraro = require('eraro')
 const DefaultsDeep = require('lodash.defaultsdeep')
-
-const { MakeArgu, Skip, One, Empty } = Gubu
 
 const Argu = MakeArgu('use')
 
@@ -24,10 +22,22 @@ const PluginArgu = Argu('plugin', {
   callback: Skip(One(Function, null)),
 })
 
+// Validate the arguments of a _use_ call.
+function plugin_args(given) {
+  const args = PluginArgu(given)
+
+  // Shape copies the plain objects that it matches. Pass on the objects of the
+  // caller, so that a plugin gets the same values that the caller has.
+  args.plugin = given[0]
+  if (null != args.options) {
+    args.options = given[1]
+  }
+
+  return args
+}
+
 // #### Exports
 module.exports = make
-// module.exports.Joi = Optioner.Joi
-// module.exports.Optioner = Optioner
 
 // #### Create a _use_ function
 // Parameters:
@@ -47,7 +57,6 @@ function make(useopts) {
       errmsgprefix: true,
       system_modules: intern.make_system_modules(),
       merge_defaults: true,
-      gubu: true,
     },
     useopts,
   )
@@ -84,7 +93,7 @@ function make(useopts) {
   //   * _err_ : Error; plugin load error, if any
   function use() {
     try {
-      const args = PluginArgu(arguments)
+      const args = plugin_args(arguments)
 
       return use_plugin_desc(
         build_plugin_desc(args, useopts, eraro),
@@ -99,16 +108,13 @@ function make(useopts) {
     }
   }
 
-  // use.Optioner = Optioner
-  // use.Joi = Optioner.Joi
-
   use.use_plugin_desc = function (plugin_desc) {
     return use_plugin_desc(plugin_desc, useopts, eraro)
   }
 
   use.build_plugin_desc = function () {
     try {
-      const args = PluginArgu(arguments)
+      const args = plugin_args(arguments)
       return build_plugin_desc(args, useopts, eraro)
     } catch (err) {
       if ('shape' === err.code) {
@@ -138,23 +144,11 @@ function use_plugin_desc(plugin_desc, useopts, eraro) {
 
   let defaults = null
 
-  if (
-    plugin_desc.init &&
-    plugin_desc.init.defaults &&
-    // (Joi.isSchema(plugin_desc.init.defaults, { legacy: true }) ||
-    // TODO: use Gubu.isShape
-    ((plugin_desc.init.defaults.gubu && plugin_desc.init.defaults.gubu.gubu$) ||
-      'function' === typeof plugin_desc.init.defaults)
-  ) {
+  // A prepared shape is a function, as is a function that builds the defaults.
+  // Both are passed on as they are, for the framework to use.
+  if (plugin_desc.init && 'function' === typeof plugin_desc.init.defaults) {
     defaults = plugin_desc.init.defaults
-  } else if (
-    (plugin_desc.defaults &&
-      // (Joi.isSchema(plugin_desc.defaults, { legacy: true }) ||
-      // TODO: use Gubu.isShape
-      plugin_desc.defaults.gubu &&
-      plugin_desc.defaults.gubu.gubu$) ||
-    'function' === typeof plugin_desc.defaults
-  ) {
+  } else if ('function' === typeof plugin_desc.defaults) {
     defaults = plugin_desc.defaults
   } else {
     defaults = Object.assign(
@@ -168,18 +162,6 @@ function use_plugin_desc(plugin_desc, useopts, eraro) {
 
   if (useopts.merge_defaults && 'object' === typeof defaults) {
     plugin_desc.options = DefaultsDeep({}, plugin_desc.options, defaults)
-
-    // try {
-    //   // plugin_desc.options = Optioner(defaults, { allow_unknown: true }).check(
-    //   //   plugin_desc.options
-    //   // )
-    // } catch (e) {
-    //   throw eraro('invalid_option', {
-    //     name: plugin_desc.name,
-    //     err_msg: e.message,
-    //     options: plugin_desc.options,
-    //   })
-    // }
   }
 
   // No init function found, require found nothing, so throw error.
